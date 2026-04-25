@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Controle Financeiro & FIIs</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Reset e Configurações Base */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Fundo Animado */
+        body {
+            background: linear-gradient(-45deg, #1e3c72, #2a5298, #0f2027, #203a43);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        header {
+            padding: 1.5rem 1rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            display: none; /* Escondido na tela de login */
+        }
+
+        .btn-logout {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .view-container {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            padding-bottom: 90px; 
+        }
+
+        .view {
+            display: none;
+            flex-direction: column;
+            gap: 1.2rem;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .view.active { display: flex; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Glassmorphism Cards */
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .card-value {
+            font-size: 2.2rem;
+            font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            display: inline-block;
+        }
+
+        .row { display: flex; gap: 1rem; }
+        .row .card { flex: 1; padding: 1rem; }
+        .row .card-value { font-size: 1.3rem; }
+
+        .text-success { color: #4ade80; }
+        .text-danger { color: #f87171; }
+
+        /* Animações de Interação */
+        @keyframes flashGreen {
+            0% { box-shadow: 0 8px 32px 0 rgba(0,0,0,0.3); }
+            50% { box-shadow: 0 0 25px rgba(74, 222, 128, 0.6); border-color: #4ade80; }
+            100% { box-shadow: 0 8px 32px 0 rgba(0,0,0,0.3); }
+        }
+        @keyframes flashRed {
+            0% { box-shadow: 0 8px 32px 0 rgba(0,0,0,0.3); }
+            50% { box-shadow: 0 0 25px rgba(248, 113, 113, 0.6); border-color: #f87171; }
+            100% { box-shadow: 0 8px 32px 0 rgba(0,0,0,0.3); }
+        }
+        @keyframes pulseValue {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+
+        .flash-entrada { animation: flashGreen 0.8s ease-out; }
+        .flash-saida { animation: flashRed 0.8s ease-out; }
+        .pulse-text { animation: pulseValue 0.5s ease-out; }
+
+        /* Botões de Ação */
+        .actions { display: flex; gap: 1rem; }
+        button.btn-action {
+            flex: 1; padding: 1rem; font-size: 1.1rem; font-weight: bold;
+            border: none; border-radius: 15px; color: white; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.1s, filter 0.2s;
+        }
+        button.btn-action:active { transform: scale(0.95); filter: brightness(0.8); }
+        .btn-entrada { background: linear-gradient(135deg, #10b981, #059669); }
+        .btn-saida { background: linear-gradient(135deg, #ef4444, #dc2626); }
+
+        /* Histórico */
+        .history-list { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.8rem; text-align: left; }
+        .history-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0.8rem; background: rgba(0, 0, 0, 0.2); border-radius: 12px; border-left: 4px solid;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .history-item.entrada { border-left-color: #4ade80; }
+        .history-item.saida { border-left-color: #f87171; }
+        .history-info { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
+        .history-desc { font-weight: bold; font-size: 1rem; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+        .history-date { font-size: 0.75rem; color: rgba(255, 255, 255, 0.6); }
+        .history-value { font-weight: bold; font-size: 1.1rem; text-align: right; }
+        .empty-history { text-align: center; color: rgba(255, 255, 255, 0.5); font-size: 0.9rem; padding: 1rem 0; }
+
+        /* --- DASHBOARD E INSIGHTS --- */
+        .chart-container { position: relative; height: 250px; width: 100%; margin-top: 1rem; }
+        
+        .insights-container { display: flex; flex-direction: column; gap: 1rem; text-align: left; margin-top: 1rem; }
+        .insight-box { background: rgba(0, 0, 0, 0.2); padding: 1rem; border-radius: 12px; font-size: 0.95rem; }
+        .insight-box strong { color: #38bdf8; }
+        .insight-box.alert { background: rgba(248, 113, 113, 0.15); border-left: 4px solid #f87171; }
+        .insight-box.alert strong { color: #f87171; }
+        .top-gastos-list { margin-top: 0.5rem; list-style: none; padding: 0; }
+        .top-gastos-list li { display: flex; justify-content: space-between; padding: 0.3rem 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .top-gastos-list li:last-child { border-bottom: none; }
+
+        /* --- ABA INVESTIMENTOS (FIIs) --- */
+        .fii-card {
+            background: rgba(255, 255, 255, 0.05); border-radius: 15px; padding: 1rem; margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between;
+            align-items: center; text-align: left;
+        }
+        .fii-info { display: flex; flex-direction: column; }
+        .fii-ticker { font-size: 1.1rem; font-weight: bold; color: #38bdf8; }
+        .fii-sector { font-size: 0.75rem; color: rgba(255, 255, 255, 0.6); }
+        .fii-metrics { text-align: right; }
+        .fii-dy { font-weight: bold; color: #4ade80; font-size: 1rem; }
+        .fii-pvp { font-size: 0.8rem; color: #ffffff; }
+        .update-badge {
+            display: inline-block; background: rgba(56, 189, 248, 0.2); color: #ffffff;
+            padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; margin-bottom: 1rem;
+        }
+
+        /* --- TELA DE LOGIN --- */
+        #view-login {
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 350px;
+        }
+        .login-title {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+        .login-subtitle {
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 2rem;
+        }
+        .login-input {
+            width: 100%; padding: 1rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.2); color: white; outline: none; font-size: 1rem; margin-bottom: 1rem;
+        }
+        .login-input:focus { border-color: #38bdf8; background: rgba(0, 0, 0, 0.4); }
+        .btn-login {
+            width: 100%; padding: 1rem; border-radius: 12px; border: none; font-weight: bold; 
+            font-size: 1.1rem; cursor: pointer; color: white; background: #3b82f6; margin-bottom: 1rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .btn-register {
+            width: 100%; padding: 1rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.3); font-weight: bold; 
+            font-size: 1.1rem; cursor: pointer; color: white; background: transparent;
+        }
+
+        /* Modal Transação */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); z-index: 1000;
+            justify-content: center; align-items: center; padding: 1rem; animation: fadeIn 0.2s ease-in-out;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            width: 100%; max-width: 350px; background: rgba(30, 41, 59, 0.95);
+            border-radius: 20px; padding: 1.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.1);
+        }
+        .modal-title { margin-bottom: 1.5rem; font-size: 1.2rem; font-weight: bold; }
+        .modal-input-group { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem; }
+        .modal-input-group input {
+            width: 100%; padding: 1rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.2); color: white; outline: none; font-size: 1rem;
+        }
+        .modal-input-group input:focus { border-color: #38bdf8; background: rgba(0, 0, 0, 0.4); }
+        .modal-buttons { display: flex; gap: 1rem; }
+        .modal-btn { flex: 1; padding: 0.8rem; border-radius: 12px; border: none; font-weight: bold; font-size: 1rem; cursor: pointer; color: white; }
+        .modal-btn-cancelar { background: #475569; }
+        .modal-btn-confirmar { background: #3b82f6; }
+
+        /* Nav Inferior */
+        .bottom-nav {
+            display: none; /* Escondido na tela de login */
+            position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(15, 23, 42, 0.95);
+            justify-content: space-around; padding: 0.8rem 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.1); z-index: 100;
+        }
+        .nav-item {
+            color: rgba(255, 255, 255, 0.5); text-align: center; font-size: 0.75rem; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; transition: color 0.3s;
+        }
+        .nav-item svg { width: 22px; height: 22px; fill: currentColor; }
+        .nav-item.active { color: #38bdf8; }
+    </style>
+</head>
+<body>
+
+    <header id="main-header">
+        <span id="header-title">Visão Geral</span>
+        <button class="btn-logout" onclick="fazerLogout()">Sair</button>
+    </header>
+
+    <div class="view-container">
+        <div id="view-login" class="view active">
+            <div class="card login-card">
+                <div class="login-title">ControlApp PRO</div>
+                <div class="login-subtitle">Acesse para gerenciar suas finanças</div>
+                
+                <input type="text" id="loginUsuario" class="login-input" placeholder="Usuário">
+                <input type="password" id="loginSenha" class="login-input" placeholder="Senha">
+                
+                <button class="btn-login" onclick="fazerLogin()">Entrar</button>
+                <button class="btn-register" onclick="criarConta()">Criar Nova Conta</button>
+            </div>
+        </div>
+
+        <div id="view-home" class="view">
+            <div class="card" id="cardSaldoPrincipal">
+                <div class="card-title">Saldo Atual</div>
+                <div class="card-value" id="saldoDisplay">R$ 0,00</div>
+            </div>
+
+            <div class="row">
+                <div class="card">
+                    <div class="card-title">Entradas</div>
+                    <div class="card-value text-success" id="entradasDisplay">R$ 0,00</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Saídas</div>
+                    <div class="card-value text-danger" id="saidasDisplay">R$ 0,00</div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button class="btn-action btn-entrada" onclick="abrirModal('entrada')">⬆ Entrada</button>
+                <button class="btn-action btn-saida" onclick="abrirModal('saida')">⬇ Saída</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Histórico de Transações</div>
+                <div id="listaHistorico" class="history-list">
+                    <div class="empty-history">Nenhuma transação registrada ainda.</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-dashboard" class="view">
+            <div class="card" style="margin-bottom: 1.2rem;">
+                <div class="card-title">Saldo da Conta</div>
+                <div class="card-value" id="dashboardSaldoDisplay">R$ 0,00</div>
+            </div>
+
+            <div class="card" style="margin-bottom: 1.2rem;">
+                <div class="card-title">Evolução do Saldo</div>
+                <div class="chart-container">
+                    <canvas id="meuGrafico"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Insights Financeiros</div>
+                <div id="insightsContainer" class="insights-container">
+                    <div class="empty-history">Adicione saídas para gerar análises.</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-investments" class="view">
+            <div class="update-badge">📊 Atualizado: Abril 2026</div>
+            
+            <div class="card">
+                <div class="card-title">Top FIIs Recomendados</div>
+                
+                <div class="fii-card">
+                    <div class="fii-info">
+                        <span class="fii-ticker">XPML11</span>
+                        <span class="fii-sector">Shoppings • Gestão Ativa</span>
+                    </div>
+                    <div class="fii-metrics">
+                        <div class="fii-dy">0,88% am</div>
+                        <div class="fii-pvp">P/VP: 1,02</div>
+                    </div>
+                </div>
+
+                <div class="fii-card">
+                    <div class="fii-info">
+                        <span class="fii-ticker">HGLG11</span>
+                        <span class="fii-sector">Logística • Alta Qualidade</span>
+                    </div>
+                    <div class="fii-metrics">
+                        <div class="fii-dy">0,82% am</div>
+                        <div class="fii-pvp">P/VP: 1,05</div>
+                    </div>
+                </div>
+
+                <div class="fii-card">
+                    <div class="fii-info">
+                        <span class="fii-ticker">KNIP11</span>
+                        <span class="fii-sector">Papel • IPCA+</span>
+                    </div>
+                    <div class="fii-metrics">
+                        <div class="fii-dy">1,05% am</div>
+                        <div class="fii-pvp">P/VP: 0,98</div>
+                    </div>
+                </div>
+
+                <div class="insight-box alert" style="font-size: 0.85rem; margin-top: 10px; text-align: left;">
+                    💡 <strong>Oportunidade:</strong> KNIP11 está sendo negociado abaixo do valor patrimonial (P/VP 0,98), uma indicação estratégica para proteção contra inflação.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-nav" id="main-nav">
+        <div class="nav-item active" id="nav-home" onclick="mudarTela('home')">
+            <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+            Início
+        </div>
+        <div class="nav-item" id="nav-dashboard" onclick="mudarTela('dashboard')">
+            <svg viewBox="0 0 24 24"><path d="M3 3v18h18V3H3zm16 16H5V5h14v14zM7 10h2v7H7v-7zm4-3h2v10h-2V7zm4 6h2v4h-2v-4z"/></svg>
+            Dashboard
+        </div>
+        <div class="nav-item" id="nav-investments" onclick="mudarTela('investments')">
+            <svg viewBox="0 0 24 24"><path d="M11.8 2.1L3 8.7V21h18V8.7l-9.2-6.6zm1.2 14.9l-2-2-2 2-1.4-1.4 2-2-2-2 1.4-1.4 2 2 2-2 1.4 1.4-2 2 2 2-1.4 1.4z"/></svg>
+            FIIs
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modalTransacao">
+        <div class="modal-content">
+            <div class="modal-title" id="modalTitulo">Nova Transação</div>
+            <div class="modal-input-group">
+                <input type="number" id="inputValor" placeholder="Valor (Ex: 150.50)">
+                <input type="text" id="inputMotivo" placeholder="Motivo (Ex: Energia, Venda)">
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-cancelar" onclick="fecharModal()">Cancelar</button>
+                <button class="modal-btn modal-btn-confirmar" onclick="confirmarTransacao()" id="btnConfirmarModal">Adicionar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variáveis de Estado
+        let transacoes = [];
+        let historicoSaldos = [0];
+        let labelsGrafico = ['Início'];
+        let coresPontosGrafico = ['#ffffff'];
+
+        let graficoAtual = null;
+        let tipoTransacaoAtual = '';
+        let usuarioAtual = null;
+
+        // --- LÓGICA DE LOGIN E SALVAMENTO DE DADOS (LOCALSTORAGE) ---
+
+        function criarConta() {
+            const user = document.getElementById('loginUsuario').value.trim();
+            const pass = document.getElementById('loginSenha').value.trim();
+
+            if(user === '' || pass === '') {
+                alert('Preencha um usuário e uma senha para criar a conta.');
+                return;
+            }
+
+            // Verifica se já existe a conta
+            if(localStorage.getItem('user_' + user)) {
+                alert('Este usuário já existe! Tente fazer login.');
+                return;
+            }
+
+            // Salva credenciais
+            localStorage.setItem('user_' + user, pass);
+            
+            // Cria um banco de dados vazio para o novo usuário
+            const dadosIniciais = {
+                transacoes: [],
+                historicoSaldos: [0],
+                labelsGrafico: ['Início'],
+                coresPontosGrafico: ['#ffffff']
+            };
+            localStorage.setItem('dados_' + user, JSON.stringify(dadosIniciais));
+
+            alert('Conta criada com sucesso! Você já foi conectado.');
+            iniciarSessao(user);
+        }
+
+        function fazerLogin() {
+            const user = document.getElementById('loginUsuario').value.trim();
+            const pass = document.getElementById('loginSenha').value.trim();
+
+            const senhaSalva = localStorage.getItem('user_' + user);
+
+            if(senhaSalva && senhaSalva === pass) {
+                iniciarSessao(user);
+            } else {
+                alert('Usuário ou senha incorretos!');
+            }
+        }
+
+        function fazerLogout() {
+            usuarioAtual = null;
+            // Esconde interface principal
+            document.getElementById('main-header').style.display = 'none';
+            document.getElementById('main-nav').style.display = 'none';
+            
+            // Limpa os campos de login
+            document.getElementById('loginUsuario').value = '';
+            document.getElementById('loginSenha').value = '';
+
+            // Vai para a tela de login
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById('view-login').classList.add('active');
+        }
+
+        function iniciarSessao(user) {
+            usuarioAtual = user;
+            carregarDadosLocais();
+
+            // Mostra o cabeçalho e a barra de navegação
+            document.getElementById('main-header').style.display = 'flex';
+            document.getElementById('main-nav').style.display = 'flex';
+
+            // Redireciona para a tela inicial
+            mudarTela('home');
+        }
+
+        function carregarDadosLocais() {
+            const dadosString = localStorage.getItem('dados_' + usuarioAtual);
+            if(dadosString) {
+                const dados = JSON.parse(dadosString);
+                transacoes = dados.transacoes || [];
+                historicoSaldos = dados.historicoSaldos || [0];
+                labelsGrafico = dados.labelsGrafico || ['Início'];
+                coresPontosGrafico = dados.coresPontosGrafico || ['#ffffff'];
+            }
+            
+            atualizarCardsResumo();
+            atualizarListaHistorico();
+            atualizarInsights();
+        }
+
+        function salvarDadosLocais() {
+            if(!usuarioAtual) return;
+            const dadosParaSalvar = {
+                transacoes: transacoes,
+                historicoSaldos: historicoSaldos,
+                labelsGrafico: labelsGrafico,
+                coresPontosGrafico: coresPontosGrafico
+            };
+            localStorage.setItem('dados_' + usuarioAtual, JSON.stringify(dadosParaSalvar));
+        }
+
+        // --- LÓGICA FINANCEIRA DO APLICATIVO ---
+
+        function formatarMoeda(valor) {
+            return 'R$ ' + valor.toFixed(2).replace('.', ',');
+        }
+
+        function obterDataFormatada() {
+            const data = new Date();
+            const dia = String(data.getDate()).padStart(2, '0');
+            const mes = String(data.getMonth() + 1).padStart(2, '0');
+            const hora = String(data.getHours()).padStart(2, '0');
+            const min = String(data.getMinutes()).padStart(2, '0');
+            return `${dia}/${mes} às ${hora}:${min}`;
+        }
+
+        function abrirModal(tipo) {
+            tipoTransacaoAtual = tipo;
+            const modal = document.getElementById('modalTransacao');
+            const titulo = document.getElementById('modalTitulo');
+            const btnConfirmar = document.getElementById('btnConfirmarModal');
+
+            document.getElementById('inputValor').value = '';
+            document.getElementById('inputMotivo').value = '';
+
+            if (tipo === 'entrada') {
+                titulo.innerText = 'Nova Entrada';
+                titulo.style.color = '#4ade80';
+                btnConfirmar.style.backgroundColor = '#10b981';
+            } else {
+                titulo.innerText = 'Nova Saída';
+                titulo.style.color = '#f87171';
+                btnConfirmar.style.backgroundColor = '#ef4444';
+            }
+
+            modal.classList.add('active');
+            setTimeout(() => document.getElementById('inputValor').focus(), 100);
+        }
+
+        function fecharModal() {
+            document.getElementById('modalTransacao').classList.remove('active');
+        }
+
+        function animarSaldo(tipo) {
+            const card = document.getElementById('cardSaldoPrincipal');
+            const texto = document.getElementById('saldoDisplay');
+            card.classList.remove('flash-entrada', 'flash-saida');
+            texto.classList.remove('pulse-text');
+            void card.offsetWidth;
+            void texto.offsetWidth;
+            texto.classList.add('pulse-text');
+            card.classList.add(tipo === 'entrada' ? 'flash-entrada' : 'flash-saida');
+        }
+
+        function confirmarTransacao() {
+            const valorRaw = document.getElementById('inputValor').value;
+            let motivo = document.getElementById('inputMotivo').value.trim();
+            const valor = parseFloat(valorRaw.replace(',', '.'));
+
+            if (isNaN(valor) || valor <= 0) {
+                alert('Por favor, insira um valor numérico válido e maior que zero.');
+                return;
+            }
+
+            if (motivo === '') {
+                motivo = tipoTransacaoAtual === 'entrada' ? 'Entrada Avulsa' : 'Saída Avulsa';
+            } else {
+                motivo = motivo.charAt(0).toUpperCase() + motivo.slice(1);
+            }
+
+            const dataFormatada = obterDataFormatada();
+
+            transacoes.push({
+                tipo: tipoTransacaoAtual,
+                valor: valor,
+                motivo: motivo,
+                data: dataFormatada
+            });
+
+            const saldoAtual = atualizarCardsResumo();
+            atualizarListaHistorico();
+            atualizarInsights(); 
+            
+            animarSaldo(tipoTransacaoAtual);
+
+            historicoSaldos.push(saldoAtual);
+            labelsGrafico.push(dataFormatada);
+            coresPontosGrafico.push(tipoTransacaoAtual === 'entrada' ? '#4ade80' : '#f87171');
+
+            atualizarGrafico();
+            
+            // SALVA OS DADOS NO NAVEGADOR
+            salvarDadosLocais(); 
+
+            fecharModal();
+        }
+
+        function atualizarCardsResumo() {
+            let saldo = 0.0, entradas = 0.0, saidas = 0.0;
+
+            transacoes.forEach(t => {
+                if (t.tipo === 'entrada') { entradas += t.valor; saldo += t.valor; } 
+                else { saidas += t.valor; saldo -= t.valor; }
+            });
+
+            const saldoDisplay = document.getElementById('saldoDisplay');
+            saldoDisplay.innerText = formatarMoeda(saldo);
+            saldoDisplay.style.color = saldo >= 0 ? '#ffffff' : '#f87171';
+
+            const dashSaldoDisplay = document.getElementById('dashboardSaldoDisplay');
+            dashSaldoDisplay.innerText = formatarMoeda(saldo);
+            dashSaldoDisplay.style.color = saldo >= 0 ? '#ffffff' : '#f87171';
+
+            document.getElementById('entradasDisplay').innerText = formatarMoeda(entradas);
+            document.getElementById('saidasDisplay').innerText = formatarMoeda(saidas);
+
+            return saldo;
+        }
+
+        function atualizarListaHistorico() {
+            const container = document.getElementById('listaHistorico');
+            container.innerHTML = ''; 
+
+            if (transacoes.length === 0) {
+                container.innerHTML = '<div class="empty-history">Nenhuma transação registrada ainda.</div>';
+                return;
+            }
+
+            const transacoesInvertidas = [...transacoes].reverse();
+
+            transacoesInvertidas.forEach(t => {
+                const item = document.createElement('div');
+                item.className = `history-item ${t.tipo}`;
+                const sinal = t.tipo === 'entrada' ? '+' : '-';
+                const corValor = t.tipo === 'entrada' ? 'text-success' : 'text-danger';
+
+                item.innerHTML = `
+                    <div class="history-info">
+                        <span class="history-desc">${t.motivo}</span>
+                        <span class="history-date">${t.tipo === 'entrada' ? 'Entrada' : 'Saída'} • ${t.data}</span>
+                    </div>
+                    <div class="history-value ${corValor}">${sinal} ${formatarMoeda(t.valor)}</div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function atualizarInsights() {
+            const saidas = transacoes.filter(t => t.tipo === 'saida');
+            const container = document.getElementById('insightsContainer');
+
+            if (saidas.length === 0) {
+                container.innerHTML = '<div class="empty-history">Adicione saídas para gerar análises.</div>';
+                return;
+            }
+
+            const maiorGastoUnico = saidas.reduce((max, t) => t.valor > max.valor ? t : max, saidas[0]);
+
+            const gastosPorMotivo = {};
+            saidas.forEach(t => {
+                const motivoFormatado = t.motivo.toUpperCase().trim();
+                if (!gastosPorMotivo[motivoFormatado]) {
+                    gastosPorMotivo[motivoFormatado] = { nome: t.motivo, total: 0 };
+                }
+                gastosPorMotivo[motivoFormatado].total += t.valor;
+            });
+
+            const categoriasOrdenadas = Object.values(gastosPorMotivo).sort((a, b) => b.total - a.total);
+            const categoriaVilao = categoriasOrdenadas[0];
+
+            const top3Saidas = [...saidas].sort((a, b) => b.valor - a.valor).slice(0, 3);
+
+            container.innerHTML = `
+                <div class="insight-box">
+                    🔝 <strong>Maior Gasto Único:</strong><br>
+                    ${maiorGastoUnico.motivo} (${formatarMoeda(maiorGastoUnico.valor)})
+                </div>
+                
+                <div class="insight-box alert">
+                    🚨 <strong>Onde você mais gasta:</strong><br>
+                    No total, você já gastou <strong>${formatarMoeda(categoriaVilao.total)}</strong> com <strong>${categoriaVilao.nome}</strong>. <br>
+                    💡 <em>Dica: Tente diminuir os gastos com essa categoria no próximo mês para economizar mais!</em>
+                </div>
+
+                <div class="insight-box">
+                    📊 <strong>Top 3 Maiores Saídas:</strong>
+                    <ul class="top-gastos-list">
+                        ${top3Saidas.map((t, index) => `
+                            <li>
+                                <span>${index + 1}. ${t.motivo}</span>
+                                <span class="text-danger">${formatarMoeda(t.valor)}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        function mudarTela(tela) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(`view-${tela}`).classList.add('active');
+            if(tela !== 'login') {
+                document.getElementById(`nav-${tela}`).classList.add('active');
+            }
+            
+            if (tela === 'home') document.getElementById('header-title').innerText = 'Visão Geral';
+            else if (tela === 'dashboard') document.getElementById('header-title').innerText = 'Dashboard Financeiro';
+            else if (tela === 'investments') document.getElementById('header-title').innerText = 'Investimentos FIIs';
+
+            if (tela === 'dashboard') {
+                setTimeout(renderizarGrafico, 100); 
+            }
+        }
+
+        function renderizarGrafico() {
+            const ctx = document.getElementById('meuGrafico').getContext('2d');
+            if (graficoAtual != null) { graficoAtual.destroy(); }
+
+            graficoAtual = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labelsGrafico,
+                    datasets: [{
+                        label: 'Saldo Acumulado',
+                        data: historicoSaldos,
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.2)',
+                        borderWidth: 2,
+                        pointBackgroundColor: coresPontosGrafico,
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#ffffff' } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) { return 'Saldo: R$ ' + context.parsed.y.toFixed(2).replace('.', ','); }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#ffffff', maxRotation: 45, minRotation: 45 }, grid: { color: 'rgba(255, 255, 255, 0.1)' } },
+                        y: { ticks: { color: '#ffffff', callback: function(value) { return 'R$ ' + value; } }, grid: { color: 'rgba(255, 255, 255, 0.1)' } }
+                    }
+                }
+            });
+        }
+
+        function atualizarGrafico() {
+            if (graficoAtual != null) {
+                graficoAtual.data.labels = labelsGrafico;
+                graficoAtual.data.datasets[0].data = historicoSaldos;
+                graficoAtual.data.datasets[0].pointBackgroundColor = coresPontosGrafico;
+                graficoAtual.update();
+            }
+        }
+    </script>
+</body>
+</html>
